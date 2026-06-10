@@ -7,11 +7,26 @@ on:
 
 jobs:
   api:
-    name: API (lint · typecheck · test)
+    name: API (lint · typecheck · unit + PostGIS integration)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: openfelt
+          POSTGRES_PASSWORD: openfelt
+          POSTGRES_DB: openfelt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U openfelt"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     defaults:
       run:
         working-directory: apps/api
+    env:
+      # Integration tests use this PostGIS service; unit tests still run on sqlite.
+      TEST_DATABASE_URL: postgresql+asyncpg://openfelt:openfelt@localhost:5432/openfelt_test
     steps:
       - uses: actions/checkout@v4
       - name: Install uv
@@ -21,6 +36,22 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run mypy app
+      - run: uv run pytest -q
+
+  worker:
+    name: Worker (lint · test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/worker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync
+      - run: uv run ruff check .
       - run: uv run pytest -q
 
   web:

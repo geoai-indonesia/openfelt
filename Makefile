@@ -51,10 +51,13 @@ worker-dev: ## Run the worker locally
 	cd apps/worker && uv run python -m worker.main
 
 ## ---- Quality gates ----
-test: api-test web-test ## Run all tests
+test: api-test worker-test web-test ## Run all tests
 
-api-test: ## Run API tests (pytest)
+api-test: ## Run API tests (sqlite unit + ephemeral-PostGIS integration)
 	cd apps/api && uv run pytest
+
+worker-test: ## Run worker tests (ingest parsing/reprojection)
+	cd apps/worker && uv run pytest
 
 web-test: ## Run web tests
 	pnpm --filter @openfelt/web test
