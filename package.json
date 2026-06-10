@@ -1,0 +1,29 @@
+{
+  "name": "openfelt",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open-source, collaborative, cloud-native web mapping platform (educational Felt replication).",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.1.2",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @openfelt/web dev",
+    "build": "pnpm --filter @openfelt/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.15.0",
+    "eslint": "^9.15.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.12.0",
+    "prettier": "^3.3.0",
+    "typescript-eslint": "^8.16.0"
+  }
+}

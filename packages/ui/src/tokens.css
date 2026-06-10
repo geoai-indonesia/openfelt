@@ -1,0 +1,84 @@
+/* OpenFelt design tokens (OF-S1-4).
+ * Master plan §5: calm, content-first, map-forward. Neutral grayscale so data
+ * colours pop; a single accent for interactive affordances. Light theme now;
+ * dark-theme tokens reserved under [data-theme="dark"].
+ * UI palette targets WCAG 2.1 AA contrast.
+ */
+:root {
+  /* Surfaces & text (neutral grayscale) */
+  --of-color-bg: #f5f6f8;
+  --of-color-surface: rgba(255, 255, 255, 0.86); /* translucent floating panels */
+  --of-color-surface-solid: #ffffff;
+  --of-color-border: #e2e5ea;
+  --of-color-border-strong: #cbd1d9;
+  --of-color-text: #16191d; /* ~15.8:1 on white */
+  --of-color-text-muted: #555d68; /* ~7.0:1 on white */
+  --of-color-text-subtle: #79818c; /* ~4.5:1 on white */
+
+  /* Single accent */
+  --of-color-accent: #2f64e6;
+  --of-color-accent-hover: #2451c4;
+  --of-color-accent-contrast: #ffffff;
+  --of-color-accent-soft: #eaf0ff;
+
+  /* Status */
+  --of-color-danger: #c8372f;
+  --of-color-danger-soft: #fdecea;
+  --of-color-success: #1f9d57;
+
+  /* Elevation + blur */
+  --of-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --of-shadow-md: 0 4px 12px rgba(16, 24, 40, 0.1), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --of-shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --of-blur-panel: blur(12px);
+
+  /* Radius */
+  --of-radius-sm: 6px;
+  --of-radius-md: 10px;
+  --of-radius-lg: 16px;
+  --of-radius-pill: 999px;
+
+  /* Spacing scale */
+  --of-space-1: 4px;
+  --of-space-2: 8px;
+  --of-space-3: 12px;
+  --of-space-4: 16px;
+  --of-space-5: 24px;
+  --of-space-6: 32px;
+  --of-space-8: 48px;
+
+  /* Type — one humanist sans; tabular numerals available for tables */
+  --of-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --of-font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
+  --of-text-xs: 12px;
+  --of-text-sm: 13px;
+  --of-text-md: 15px;
+  --of-text-lg: 18px;
+  --of-text-xl: 24px;
+  --of-text-2xl: 32px;
+
+  /* Motion — quick and functional */
+  --of-motion-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --of-motion-med: 220ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Per-user presence palette (collaborator cursors land in Sprint 8) */
+  --of-presence-1: #2f64e6;
+  --of-presence-2: #e0664b;
+  --of-presence-3: #1f9d57;
+  --of-presence-4: #9b51e0;
+  --of-presence-5: #d89b00;
+}
+
+/* Dark theme reserved — tokens defined, not yet wired into a theme switch. */
+[data-theme="dark"] {
+  --of-color-bg: #0f1216;
+  --of-color-surface: rgba(24, 28, 34, 0.88);
+  --of-color-surface-solid: #181c22;
+  --of-color-border: #2a2f37;
+  --of-color-border-strong: #3a414b;
+  --of-color-text: #f2f4f7;
+  --of-color-text-muted: #b3bbc6;
+  --of-color-text-subtle: #828b97;
+  --of-color-accent-soft: #1b2a4d;
+}

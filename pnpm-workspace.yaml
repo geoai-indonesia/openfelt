@@ -1,0 +1,8 @@
+packages:
+  - "apps/web"
+  - "packages/*"
+
+# esbuild's platform binary is provided via optional deps, so its post-install
+# build script is not needed. Acknowledged here so installs don't error.
+allowBuilds:
+  esbuild: false

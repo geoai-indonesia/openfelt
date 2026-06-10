@@ -1,0 +1,6 @@
+**/dist/**
+**/node_modules/**
+**/.venv/**
+apps/api/**
+apps/worker/**
+pnpm-lock.yaml
