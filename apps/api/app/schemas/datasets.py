@@ -37,12 +37,18 @@ class LayerOut(BaseModel):
     z_index: int
     visible: bool
     feature_count: int | None
+    # The dataset extent [minx,miny,maxx,maxy] (EPSG:4326) for "zoom to layer".
+    bbox: list[float] | None
     # True when the layer should render as MVT tiles instead of GeoJSON (ADR-003).
     tiled: bool
 
     @classmethod
     def from_model(
-        cls, layer: object, feature_count: int | None = None, tiled: bool = False
+        cls,
+        layer: object,
+        feature_count: int | None = None,
+        tiled: bool = False,
+        bbox: list[float] | None = None,
     ) -> "LayerOut":
         return cls(
             id=layer.id,  # type: ignore[attr-defined]
@@ -57,6 +63,7 @@ class LayerOut(BaseModel):
             z_index=layer.z_index,  # type: ignore[attr-defined]
             visible=layer.visible,  # type: ignore[attr-defined]
             feature_count=feature_count,
+            bbox=bbox,
             tiled=tiled,
         )
 

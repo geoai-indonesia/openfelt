@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { BasemapPicker } from "../components/BasemapPicker";
 import { TableIcon } from "../components/icons";
+import { LayerInspector } from "../components/LayerInspector";
 import { LayerPanel } from "../components/LayerPanel";
 import { Legend } from "../components/Legend";
 import { ProjectLogo } from "../components/ProjectLogo";
@@ -63,6 +64,7 @@ export function MapPage() {
   const [fitBbox, setFitBbox] = useState<[number, number, number, number] | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [panelTab, setPanelTab] = useState<"layers" | "legend">("layers");
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
 
   const pending = useRef<Patch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -213,8 +215,14 @@ export function MapPage() {
     [dataLayers, persistLayer],
   );
 
+  function zoomToLayer(layerId: string) {
+    const dl = dataLayers.find((d) => d.layer.id === layerId);
+    if (dl?.layer.bbox) setFitBbox(dl.layer.bbox);
+  }
+
   async function removeLayer(layerId: string) {
     if (!mapId) return;
+    setSelectedLayerId((cur) => (cur === layerId ? null : cur));
     await api.del(`/api/maps/${mapId}/layers/${layerId}`);
     await reloadLayers();
   }
@@ -227,10 +235,14 @@ export function MapPage() {
     );
   }
 
+  const selectedLayer = dataLayers.find((d) => d.layer.id === selectedLayerId)?.layer ?? null;
+
   return (
     <div
       className="map-shell"
       onDragOver={(e) => {
+        // Only react to files dragged from the OS — not internal layer-reorder drags.
+        if (!e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         setDragOver(true);
       }}
@@ -238,6 +250,7 @@ export function MapPage() {
         if (e.target === e.currentTarget) setDragOver(false);
       }}
       onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         setDragOver(false);
         if (e.dataTransfer.files.length) void handleFiles(e.dataTransfer.files);
@@ -345,10 +358,11 @@ export function MapPage() {
         ) : panelTab === "layers" ? (
           <LayerPanel
             layers={dataLayers}
+            selectedId={selectedLayerId}
+            onSelect={setSelectedLayerId}
             onUpdate={onLayerUpdate}
+            onZoomTo={zoomToLayer}
             onReorder={onReorder}
-            onRemove={removeLayer}
-            onSolo={onSolo}
           />
         ) : (
           <Legend layers={dataLayers} />
@@ -378,7 +392,16 @@ export function MapPage() {
         </Panel>
       ) : null}
 
-      <div className="map-right-rail" aria-hidden />
+      {selectedLayer ? (
+        <LayerInspector
+          layer={selectedLayer}
+          onUpdate={(patch) => onLayerUpdate(selectedLayer.id, patch)}
+          onZoomTo={() => zoomToLayer(selectedLayer.id)}
+          onShowOnly={() => onSolo(selectedLayer.id)}
+          onRemove={() => void removeLayer(selectedLayer.id)}
+          onClose={() => setSelectedLayerId(null)}
+        />
+      ) : null}
     </div>
   );
 }

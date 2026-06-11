@@ -22,14 +22,15 @@ router = APIRouter(prefix="/api/maps", tags=["layers"], responses=AUTH_RESPONSES
 
 async def _layers_out(db, map_id: uuid.UUID) -> list[LayerOut]:
     result = await db.execute(
-        select(Layer, Dataset.feature_count)
+        select(Layer, Dataset.feature_count, Dataset.bbox)
         .outerjoin(Dataset, Dataset.id == Layer.dataset_id)
         .where(Layer.map_id == map_id)
         .order_by(Layer.z_index)
     )
     threshold = settings.tiling_threshold
     return [
-        LayerOut.from_model(layer, fc, (fc or 0) > threshold) for layer, fc in result.all()
+        LayerOut.from_model(layer, fc, (fc or 0) > threshold, bbox)
+        for layer, fc, bbox in result.all()
     ]
 
 
@@ -69,9 +70,16 @@ async def update_layer(
     await db.commit()
 
     fc = None
+    bbox = None
     if layer.dataset_id is not None:
-        fc = await db.scalar(select(Dataset.feature_count).where(Dataset.id == layer.dataset_id))
-    return LayerOut.from_model(layer, fc, (fc or 0) > settings.tiling_threshold)
+        row = (
+            await db.execute(
+                select(Dataset.feature_count, Dataset.bbox).where(Dataset.id == layer.dataset_id)
+            )
+        ).first()
+        if row is not None:
+            fc, bbox = row
+    return LayerOut.from_model(layer, fc, (fc or 0) > settings.tiling_threshold, bbox)
 
 
 @router.put("/{map_id}/layers/order", response_model=list[LayerOut])

@@ -68,6 +68,10 @@ export function MapCanvas({
   const syncedIds = useRef<Set<string>>(new Set());
   const appliedStyle = useRef("");
   const pendingSync = useRef(false);
+  // Track last GeoJSON data ref + draw order so property-only changes (opacity,
+  // visibility, zoom) skip the expensive setData/moveLayer work (fixes jank).
+  const lastData = useRef<Map<string, unknown>>(new Map());
+  const lastOrder = useRef("");
   const [error, setError] = useState<string | null>(null);
 
   function syncDataLayers(map: maplibregl.Map): void {
@@ -90,6 +94,7 @@ export function MapCanvas({
       if (!wanted.has(id)) {
         removeDataLayer(map, id);
         syncedIds.current.delete(id);
+        lastData.current.delete(id);
       }
     }
 
@@ -105,24 +110,30 @@ export function MapCanvas({
             maxzoom: 22,
           });
         }
-      } else if (existing) {
-        (existing as maplibregl.GeoJSONSource).setData((data ?? EMPTY_FC) as SourceData);
-      } else {
+      } else if (!existing) {
         map.addSource(src, { type: "geojson", data: (data ?? EMPTY_FC) as SourceData });
+        lastData.current.set(layer.id, data);
+      } else if (lastData.current.get(layer.id) !== data) {
+        // Only re-upload when the GeoJSON actually changed (not on opacity ticks).
+        (existing as maplibregl.GeoJSONSource).setData((data ?? EMPTY_FC) as SourceData);
+        lastData.current.set(layer.id, data);
       }
       for (const spec of mapLibreLayers(layer)) {
         if (!map.getLayer(spec.id)) map.addLayer(spec);
       }
-      applyLayerProps(map, layer);
+      applyLayerProps(map, layer); // cheap: setPaintProperty / visibility / zoom range
       syncedIds.current.add(layer.id);
     }
 
-    // Enforce draw order: `layers` is in z_index order, so moving each to the
-    // top in turn leaves the last (highest z_index) on top.
-    for (const { layer } of layers) {
-      for (const spec of mapLibreLayers(layer)) {
-        if (map.getLayer(spec.id)) map.moveLayer(spec.id);
+    // Enforce draw order only when it actually changed (array is z_index order).
+    const orderKey = layers.map((d) => d.layer.id).join(",");
+    if (orderKey !== lastOrder.current) {
+      for (const { layer } of layers) {
+        for (const spec of mapLibreLayers(layer)) {
+          if (map.getLayer(spec.id)) map.moveLayer(spec.id);
+        }
       }
+      lastOrder.current = orderKey;
     }
   }
 

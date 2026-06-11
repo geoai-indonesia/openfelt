@@ -100,6 +100,8 @@ export interface Layer {
   z_index: number;
   visible: boolean;
   feature_count: number | null;
+  /** Dataset extent [minx,miny,maxx,maxy] (EPSG:4326) for "zoom to layer". */
+  bbox: [number, number, number, number] | null;
   /** True when this layer should render as MVT tiles instead of GeoJSON (ADR-003). */
   tiled: boolean;
 }
