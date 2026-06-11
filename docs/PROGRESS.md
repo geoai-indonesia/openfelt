@@ -3,8 +3,8 @@
 > **Read this at the start of every session; update it at the end.** It is how project context survives across CLI sessions. Keep entries short and factual. Newest at the top of the Log.
 
 ## Current status
-- **Phase:** Sprints 1–3 built; **full Docker stack running** (api/web/worker/postgis/redis/minio all healthy). Docker WSL integration now enabled.
-- **Active sprint:** Sprint 3 — Ingest Core (`docs/agile/03-Sprint-3-Ingest-Core.md`).
+- **Phase:** Sprints 1–4 complete; **full Docker stack running** (api/web/worker/postgis/redis/minio).
+- **Active sprint:** Sprint 4 done → next is **Sprint 5 (Table & Filters)** or **Sprint 8 (Collaboration)**.
 - **Verified (real stack):** end-to-end ingest works — upload GeoJSON/CSV(lat-lng)/Shapefile-zip/KML → worker parses (pyogrio/GDAL) → reprojects to EPSG:4326 → **PostGIS `features`** → auto-styled `Layer` created → features served as GeoJSON (`ST_AsGeoJSON`). Confirmed via curl: 3-point GeoJSON → `ready`, bbox computed, layer `circle` style; CSV→points; polygon→polygon; invalid file → `error` w/ message; `.exe` → 400. API **30 tests** + mypy + ruff clean; web tsc/vitest(12)/eslint/build clean. Seed works on Postgres.
 - **Dev loop:** iterate via Docker (`docker compose -f infra/docker-compose.yml up -d --build api` / `worker` / `web`). Note: running the API *locally* against the Docker DB fails in WSL (`localhost:5432` ≠ container) — always run the API inside Docker.
 - **Next up:** finish OF-S3-4 hardening (worker resource limits/sandbox) + Sprint 4 (MVT tiling for large layers → ADR-003; full layer-panel management).
@@ -32,10 +32,10 @@ Mark each story `[ ]` → `[~]` (in progress) → `[x]` (done, meets DoD). Keep 
 - [~] OF-S3-4 Ingest validation, limits & security — format/size validation, zip-slip-safe path + SSRF URL guard (`app/security/ingest.py`, unit-tested). _Worker CPU/mem/time sandbox limits + rate limiting → S12 hardening._
 
 ### Sprint 4 — Layers & Tiling
-- [~] OF-S4-1 Vector tile server (MVT) → **ADR-003** — `GET /api/tiles/{dataset}/{z}/{x}/{y}.mvt` (ST_AsMVT, GIST-indexed, cached, authz'd); threshold 5000 → `LayerOut.tiled`; client uses a vector source + credentialed transformRequest for tiled layers. Verified: 6000-feat layer → tiled, 43KB tile. _Cache invalidation on edit → S5._
-- [ ] OF-S4-2 Layer panel & stack management
-- [ ] OF-S4-3 Legend
-- [~] OF-S4-4 Feature query API — `GET /datasets/{id}/features` exists (GeoJSON). _bbox + cursor paging still to add._
+- [x] OF-S4-1 Vector tile server (MVT) → **ADR-003** — `GET /api/tiles/{dataset}/{z}/{x}/{y}.mvt` (ST_AsMVT, GIST-indexed, cached, authz'd); threshold 5000 → `LayerOut.tiled`; client renders tiled layers from a vector source + credentialed transformRequest. PG-integration-tested. _Cache invalidation on edit → S5._
+- [x] OF-S4-2 Layer panel & stack management — drag-reorder (z_index), visibility, **solo**, inline rename, opacity slider, min/max zoom range; `PATCH/PUT` layer endpoints; live MapLibre apply (paint/visibility/zoom/order); persisted. _Grouping (P1) deferred._
+- [x] OF-S4-3 Legend — auto-generated from style (symbol+label per visible layer); **Legend tab** previews the viewer.
+- [x] OF-S4-4 Feature query API — `GET /datasets/{id}/features?bbox=&limit=&cursor=` with bbox filter (`&&` GIST) + stable keyset paging (`next_cursor`). PG-integration-tested.
 
 ### Sprint 5 — Table & Filters
 - [ ] OF-S5-1 Table view
@@ -91,6 +91,7 @@ Mark each story `[ ]` → `[~]` (in progress) → `[x]` (done, meets DoD). Keep 
 - **ADR-003** (Accepted, 2026-06-10) — **dynamic MVT from PostGIS** (`ST_AsMVT`, in-API; Martin sidecar later if needed); GeoJSON→MVT **threshold 5000** features; v1 tiles carry geometry+id only. → `docs/adr/ADR-003-tiling-strategy-and-threshold.md`
 
 ## Log (newest first)
+- _2026-06-11_ — **Sprint 4 complete (layer panel + legend + feature query).** OF-S4-2: `PATCH /maps/{id}/layers/{lid}` + `PUT .../order`; rich left panel (drag-reorder, visibility, solo, inline rename, opacity slider, min/max zoom) with optimistic local state + debounced persist; MapCanvas now applies opacity/visibility/zoom-range and enforces draw order (moveLayer) live. OF-S4-3: auto-generated Legend + Layers/Legend tabs. OF-S4-4: feature query `?bbox=&cursor=` (GIST `&&` + keyset paging). API **37 tests** (incl. 7 PG integration), web 12 — all green; ruff/mypy/eslint/tsc clean.
 - _2026-06-11_ — **Closed the geo test-coverage gap + meaningful CI.** Worker **unit tests** (9) for parsing/reproject/Z-flatten/style (no DB). **PostGIS integration tests** (4) for the feature GeoJSON (`ST_AsGeoJSON`), MVT tiles (`ST_AsMVT`), tiling threshold, and tile authz — run against an **ephemeral PostgreSQL+PostGIS** spun up per session from local binaries (Popen + asyncpg; no Docker/sudo), or `TEST_DATABASE_URL` when set. CI (`.github/workflows/ci.yml`) now has a **PostGIS service** for the api job + a worker job. **API 34 tests** (30 sqlite unit + 4 PG integration), worker 9, web 12 — all green; ruff/mypy/eslint/tsc clean. Also: 5 editor UI fixes (scrollable layer panel, redesigned rows, long-title field, GEOAI INDONESIA attribution, inline map controls + locate-me). **Checkpoint committed** (3 commits) earlier.
 - _2026-06-10_ — **Sprint 4 start (MVT tiling) + ingest bug fixes.** **ADR-003** + MVT tile server (`/api/tiles/...mvt` via `ST_AsMVT`, threshold 5000, `LayerOut.tiled`); client renders tiled layers from a vector source with credentialed `transformRequest`. Verified: 6000-feature layer → tiled, 43KB MVT tile. **Fixed 2 reported bugs:** (1) data wiped on basemap change → switched to MapLibre `setStyle` **transformStyle** which carries data sources/layers into the new style atomically (no race); (2) `Geometry has Z dimension` → worker now `force_2d` on ingest (3D GeoJSON verified ingesting, stored 2D). API 30 tests + mypy + ruff; web tsc + eslint clean.
 - _2026-06-10_ — **Sprint 3 (Ingest) on the real Docker stack.** Brought up the full `make up` stack (PostGIS/Redis/MinIO/worker). Added `Dataset`/`Layer` + PostGIS `Feature` (GeoAlchemy2) models + migration 0004 (dialect-aware: real geometry on PG, degraded on sqlite); `app/storage.py` (boto3/MinIO) + `app/jobs.py` (Celery enqueue); routers for upload / dataset-status / features / layers; worker ingest task (`worker/ingest.py`: GeoPandas/pyogrio parse → reproject → PostGIS → auto-style → layer). Web: GeoJSON layer rendering in `MapCanvas`, drag-and-drop + “Add data”, uploads tray, layer list, fly-to-extent. **Fixed Postgres-only bug:** `Map.updated_at` was tz-naive → asyncpg DataError (sqlite masked it); added `redis` to API deps (Celery broker). Verified the whole pipeline end-to-end via curl (GeoJSON/CSV/polygon/invalid/.exe). API 30 tests / web 12 tests, all gates green.

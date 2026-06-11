@@ -5,10 +5,19 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { BasemapPicker } from "../components/BasemapPicker";
 import { TableIcon } from "../components/icons";
-import { LayerList } from "../components/LayerList";
+import { LayerPanel } from "../components/LayerPanel";
+import { Legend } from "../components/Legend";
 import { ProjectLogo } from "../components/ProjectLogo";
 import { api, ApiError } from "../lib/api";
-import { fetchFeatures, fetchLayers, pollDataset, uploadDataset } from "../lib/ingest";
+import type { LayerPatch } from "../lib/ingest";
+import {
+  fetchFeatures,
+  fetchLayers,
+  pollDataset,
+  reorderLayers,
+  updateLayer,
+  uploadDataset,
+} from "../lib/ingest";
 import { MapCanvas } from "../map/MapCanvas";
 import type { DataLayer } from "../map/renderLayers";
 import { useAuth } from "../store/auth";
@@ -53,10 +62,13 @@ export function MapPage() {
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [fitBbox, setFitBbox] = useState<[number, number, number, number] | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [panelTab, setPanelTab] = useState<"layers" | "legend">("layers");
 
   const pending = useRef<Patch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const layerPending = useRef<Record<string, LayerPatch>>({});
+  const layerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!mapId) return;
@@ -146,11 +158,60 @@ export function MapPage() {
     [mapId, reloadLayers],
   );
 
-  function toggleLayer(layerId: string, visible: boolean) {
-    setDataLayers((dls) =>
-      dls.map((dl) => (dl.layer.id === layerId ? { ...dl, layer: { ...dl.layer, visible } } : dl)),
-    );
-  }
+  const persistLayer = useCallback(
+    (layerId: string, patch: LayerPatch) => {
+      if (!mapId) return;
+      layerPending.current[layerId] = { ...layerPending.current[layerId], ...patch };
+      if (layerTimer.current) clearTimeout(layerTimer.current);
+      layerTimer.current = setTimeout(async () => {
+        const byLayer = layerPending.current;
+        layerPending.current = {};
+        for (const [lid, p] of Object.entries(byLayer)) {
+          try {
+            await updateLayer(mapId, lid, p);
+          } catch {
+            /* best-effort; local state already reflects the change */
+          }
+        }
+      }, 500);
+    },
+    [mapId],
+  );
+
+  const onLayerUpdate = useCallback(
+    (layerId: string, patch: LayerPatch) => {
+      setDataLayers((dls) =>
+        dls.map((dl) =>
+          dl.layer.id === layerId ? { ...dl, layer: { ...dl.layer, ...patch } } : dl,
+        ),
+      );
+      persistLayer(layerId, patch);
+    },
+    [persistLayer],
+  );
+
+  const onReorder = useCallback(
+    (orderedIds: string[]) => {
+      setDataLayers((dls) => {
+        const byId = new Map(dls.map((dl) => [dl.layer.id, dl]));
+        return orderedIds.map((id) => byId.get(id)).filter((d): d is DataLayer => Boolean(d));
+      });
+      if (mapId) void reorderLayers(mapId, orderedIds).catch(() => undefined);
+    },
+    [mapId],
+  );
+
+  const onSolo = useCallback(
+    (layerId: string) => {
+      setDataLayers((dls) =>
+        dls.map((dl) => ({ ...dl, layer: { ...dl.layer, visible: dl.layer.id === layerId } })),
+      );
+      for (const dl of dataLayers) {
+        persistLayer(dl.layer.id, { visible: dl.layer.id === layerId });
+      }
+    },
+    [dataLayers, persistLayer],
+  );
 
   async function removeLayer(layerId: string) {
     if (!mapId) return;
@@ -248,8 +309,21 @@ export function MapPage() {
       </Panel>
 
       <Panel className="map-floating map-floating--left stack">
-        <div className="row">
-          <strong style={{ fontSize: "var(--of-text-sm)" }}>Layers</strong>
+        <div className="panel-tabs">
+          <button
+            type="button"
+            className={panelTab === "layers" ? "is-active" : ""}
+            onClick={() => setPanelTab("layers")}
+          >
+            Layers
+          </button>
+          <button
+            type="button"
+            className={panelTab === "legend" ? "is-active" : ""}
+            onClick={() => setPanelTab("legend")}
+          >
+            Legend
+          </button>
           <div className="spacer" />
           <Button onClick={() => fileInput.current?.click()}>Add data</Button>
         </div>
@@ -268,8 +342,16 @@ export function MapPage() {
           <p className="subtle" style={{ margin: 0 }}>
             No layers yet — drop a file or click “Add data”. (GeoJSON, Shapefile .zip, CSV, KML…)
           </p>
+        ) : panelTab === "layers" ? (
+          <LayerPanel
+            layers={dataLayers}
+            onUpdate={onLayerUpdate}
+            onReorder={onReorder}
+            onRemove={removeLayer}
+            onSolo={onSolo}
+          />
         ) : (
-          <LayerList layers={dataLayers} onToggle={toggleLayer} onRemove={removeLayer} />
+          <Legend layers={dataLayers} />
         )}
         <Button variant="ghost" onClick={() => nav("/dashboard")}>
           ← Dashboard

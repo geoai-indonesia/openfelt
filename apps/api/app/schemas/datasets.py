@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..models.dataset import DatasetStatus
 
@@ -61,6 +61,24 @@ class LayerOut(BaseModel):
         )
 
 
+class LayerUpdateIn(BaseModel):
+    """Partial layer update (OF-S4-2). All optional — autosave patches a subset."""
+
+    name: str | None = Field(default=None, max_length=300)
+    visible: bool | None = None
+    opacity: float | None = Field(default=None, ge=0, le=1)
+    min_zoom: int | None = Field(default=None, ge=0, le=24)
+    max_zoom: int | None = Field(default=None, ge=0, le=24)
+    style: dict[str, Any] | None = None
+
+
+class LayerOrderIn(BaseModel):
+    """New top-to-bottom (or array) order of layer ids; index becomes z_index."""
+
+    order: list[uuid.UUID]
+
+
 class FeatureCollection(BaseModel):
     type: str = "FeatureCollection"
     features: list[dict[str, Any]]
+    next_cursor: str | None = None

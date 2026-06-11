@@ -79,3 +79,31 @@ export function removeDataLayer(map: MlMap, layerId: string): void {
   const src = sourceId(layerId);
   if (map.getSource(src)) map.removeSource(src);
 }
+
+/** Apply live, mutable layer state (visibility, opacity, zoom range) to the
+ * existing MapLibre layers without recreating them (OF-S4-2). */
+export function applyLayerProps(map: MlMap, layer: Layer): void {
+  const visibility = layer.visible ? "visible" : "none";
+  const minzoom = layer.min_zoom ?? 0;
+  const maxzoom = layer.max_zoom ?? 24;
+  const s = layer.style;
+  const k = layer.opacity ?? 1;
+  const id = layer.id;
+
+  for (const suffix of SUFFIXES) {
+    const lid = `${id}-${suffix}`;
+    if (!map.getLayer(lid)) continue;
+    map.setLayoutProperty(lid, "visibility", visibility);
+    map.setLayerZoomRange(lid, minzoom, maxzoom);
+  }
+  if (s.type === "circle" && map.getLayer(`${id}-circle`)) {
+    map.setPaintProperty(`${id}-circle`, "circle-opacity", (s.opacity ?? 0.9) * k);
+    map.setPaintProperty(`${id}-circle`, "circle-stroke-opacity", k);
+  } else if (s.type === "line" && map.getLayer(`${id}-line`)) {
+    map.setPaintProperty(`${id}-line`, "line-opacity", (s.opacity ?? 0.95) * k);
+  } else {
+    if (map.getLayer(`${id}-fill`))
+      map.setPaintProperty(`${id}-fill`, "fill-opacity", (s.opacity ?? 0.35) * k);
+    if (map.getLayer(`${id}-outline`)) map.setPaintProperty(`${id}-outline`, "line-opacity", k);
+  }
+}

@@ -78,17 +78,38 @@ def _as_dict(value: object) -> dict:
 
 @router.get("/datasets/{dataset_id}/features", response_model=FeatureCollection)
 async def get_features(
-    dataset_id: uuid.UUID, user: CurrentUser, db: DbSession, limit: int = 50000
+    dataset_id: uuid.UUID,
+    user: CurrentUser,
+    db: DbSession,
+    limit: int = 50000,
+    bbox: str | None = None,
+    cursor: str | None = None,
 ) -> FeatureCollection:
+    """GeoJSON features with bbox filtering and stable keyset paging (OF-S4-4).
+    `bbox=minx,miny,maxx,maxy` (EPSG:4326); `cursor` = last id from a prior page."""
     await get_dataset_for_read(db, user, dataset_id)
     limit = max(1, min(limit, 200_000))
-    result = await db.execute(
-        text(
-            "SELECT id, ST_AsGeoJSON(geometry) AS geom, properties "
-            "FROM features WHERE dataset_id = :id LIMIT :n"
-        ),
-        {"id": str(dataset_id), "n": limit},
+
+    where = ["dataset_id = :id"]
+    params: dict[str, object] = {"id": str(dataset_id), "n": limit}
+
+    if bbox:
+        try:
+            minx, miny, maxx, maxy = (float(v) for v in bbox.split(","))
+        except ValueError as exc:
+            raise bad_request("bbox must be 'minx,miny,maxx,maxy'") from exc
+        where.append("geometry && ST_MakeEnvelope(:minx, :miny, :maxx, :maxy, 4326)")
+        params |= {"minx": minx, "miny": miny, "maxx": maxx, "maxy": maxy}
+
+    if cursor:
+        where.append("id > :cursor")
+        params["cursor"] = cursor
+
+    sql = (
+        "SELECT id, ST_AsGeoJSON(geometry) AS geom, properties FROM features "
+        f"WHERE {' AND '.join(where)} ORDER BY id LIMIT :n"
     )
+    rows = list(await db.execute(text(sql), params))
     features = [
         {
             "type": "Feature",
@@ -96,6 +117,7 @@ async def get_features(
             "geometry": json.loads(geom) if geom else None,
             "properties": _as_dict(props),
         }
-        for fid, geom, props in result
+        for fid, geom, props in rows
     ]
-    return FeatureCollection(features=features)
+    next_cursor = str(rows[-1][0]) if len(rows) == limit else None
+    return FeatureCollection(features=features, next_cursor=next_cursor)

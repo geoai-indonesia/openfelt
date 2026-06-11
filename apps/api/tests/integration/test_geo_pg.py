@@ -131,6 +131,77 @@ async def test_tiling_threshold(pg) -> None:
     assert big[0]["feature_count"] == 6000
 
 
+async def test_layer_update_and_reorder(pg) -> None:
+    client, sm = pg
+    csrf, uid = await _register(client, "lyr@test.dev")
+    org = await _org_id(sm, uid)
+    map_id = await _new_map(client, csrf)
+    await _seed_dataset(sm, org, map_id)
+    await _seed_dataset(sm, org, map_id)
+    headers = {"x-csrf-token": csrf}
+
+    layers = (await client.get(f"/api/maps/{map_id}/layers")).json()
+    assert len(layers) == 2
+    lid = layers[0]["id"]
+
+    r = await client.patch(
+        f"/api/maps/{map_id}/layers/{lid}",
+        json={"name": "Renamed", "opacity": 0.5, "visible": False, "min_zoom": 4},
+        headers=headers,
+    )
+    assert r.status_code == 200
+    assert r.json()["name"] == "Renamed"
+    assert r.json()["opacity"] == 0.5
+    assert r.json()["visible"] is False
+    assert r.json()["min_zoom"] == 4
+
+    # persists across reload
+    again = (await client.get(f"/api/maps/{map_id}/layers")).json()
+    by_id = {layer["id"]: layer for layer in again}
+    assert by_id[lid]["name"] == "Renamed"
+
+    # reorder
+    ids = [layer["id"] for layer in again]
+    reordered = list(reversed(ids))
+    r = await client.put(
+        f"/api/maps/{map_id}/layers/order", json={"order": reordered}, headers=headers
+    )
+    assert r.status_code == 200
+    assert [layer["id"] for layer in r.json()] == reordered
+
+
+async def test_features_bbox_and_paging(pg) -> None:
+    client, sm = pg
+    csrf, uid = await _register(client, "bbox@test.dev")
+    org = await _org_id(sm, uid)
+    map_id = await _new_map(client, csrf)
+    ds = await _seed_dataset(sm, org, map_id)  # 3 points near Jakarta
+
+    covering = (await client.get(f"/api/datasets/{ds}/features?bbox=106,-7,108,-5")).json()
+    assert len(covering["features"]) == 3
+    europe = (await client.get(f"/api/datasets/{ds}/features?bbox=0,40,10,50")).json()
+    assert len(europe["features"]) == 0
+
+    page1 = (await client.get(f"/api/datasets/{ds}/features?limit=2")).json()
+    assert len(page1["features"]) == 2
+    assert page1["next_cursor"] is not None
+    page2 = (
+        await client.get(f"/api/datasets/{ds}/features?limit=2&cursor={page1['next_cursor']}")
+    ).json()
+    assert len(page2["features"]) == 1
+    assert page2["next_cursor"] is None
+
+
+async def test_bad_bbox_is_400(pg) -> None:
+    client, sm = pg
+    csrf, uid = await _register(client, "badbbox@test.dev")
+    org = await _org_id(sm, uid)
+    map_id = await _new_map(client, csrf)
+    ds = await _seed_dataset(sm, org, map_id)
+    r = await client.get(f"/api/datasets/{ds}/features?bbox=oops")
+    assert r.status_code == 400
+
+
 async def test_tile_requires_auth(pg) -> None:
     client, sm = pg
     csrf, uid = await _register(client, "auth@test.dev")

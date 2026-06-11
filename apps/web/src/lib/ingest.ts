@@ -22,6 +22,23 @@ export function fetchLayers(mapId: string): Promise<Layer[]> {
   return api.get<Layer[]>(`/api/maps/${mapId}/layers`);
 }
 
+export type LayerPatch = Partial<{
+  name: string;
+  visible: boolean;
+  opacity: number;
+  min_zoom: number | null;
+  max_zoom: number | null;
+  style: Layer["style"];
+}>;
+
+export function updateLayer(mapId: string, layerId: string, patch: LayerPatch): Promise<Layer> {
+  return api.patch<Layer>(`/api/maps/${mapId}/layers/${layerId}`, patch);
+}
+
+export function reorderLayers(mapId: string, order: string[]): Promise<Layer[]> {
+  return api.put<Layer[]>(`/api/maps/${mapId}/layers/order`, { order });
+}
+
 export function fetchFeatures(datasetId: string): Promise<GeoJSONFeatureCollection> {
   return api.get<GeoJSONFeatureCollection>(`/api/datasets/${datasetId}/features`);
 }

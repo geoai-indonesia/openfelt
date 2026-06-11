@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { BASE_URL } from "../lib/api";
 import { buildStyle } from "./basemaps";
 import type { DataLayer } from "./renderLayers";
-import { mapLibreLayers, removeDataLayer, sourceId } from "./renderLayers";
+import { applyLayerProps, mapLibreLayers, removeDataLayer, sourceId } from "./renderLayers";
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] } as const;
 
@@ -112,9 +112,17 @@ export function MapCanvas({
       }
       for (const spec of mapLibreLayers(layer)) {
         if (!map.getLayer(spec.id)) map.addLayer(spec);
-        map.setLayoutProperty(spec.id, "visibility", layer.visible ? "visible" : "none");
       }
+      applyLayerProps(map, layer);
       syncedIds.current.add(layer.id);
+    }
+
+    // Enforce draw order: `layers` is in z_index order, so moving each to the
+    // top in turn leaves the last (highest z_index) on top.
+    for (const { layer } of layers) {
+      for (const spec of mapLibreLayers(layer)) {
+        if (map.getLayer(spec.id)) map.moveLayer(spec.id);
+      }
     }
   }
 
